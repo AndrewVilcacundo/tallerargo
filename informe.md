@@ -35,6 +35,7 @@ Implementar y validar un mecanismo de despliegue progresivo en Kubernetes median
 Se configuró el recurso `Rollout` `demo-canary` en el namespace `rollouts-demo` con `replicas: 5`, lo que permite dividir el tráfico exactamente en incrementos del 20% por cada réplica actualizada:
 
 - **Etapas configuradas:** 20% (pausa de 2 minutos) → 40% (pausa manual) → 60% (pausa de 2 minutos) → 80% (pausa manual) → 100%.
+- **Nota técnica sobre distribución de tráfico:** Al no contar con un `trafficRouting` (como NGINX Ingress, Istio o SMI) configurado en el clúster, los porcentajes Canary representan una **distribución aproximada mediante réplicas** (`replicas: 5`, donde cada pod equivale al 20% de la capacidad total) y el `Service` de Kubernetes balancea las conexiones entre los pods disponibles.
 - **Services:** `canary-stable-svc` (NodePort `30090`) y `canary-canary-svc` (ClusterIP).
 - **Validación:**
   - Al desplegar `demo-app:v1`, los 5 pods iniciaron en estado `Running (1/1)` y `/health` respondió `{"status":"healthy","version":"v1"}`.
@@ -42,6 +43,16 @@ Se configuró el recurso `Rollout` `demo-canary` en el namespace `rollouts-demo`
   - Mediante promoción manual se avanzó progresivamente por `2/5` (40%), `3/5` (60%), `4/5` (80%) hasta `5/5` (100%) en V2.
 
 ![V1 Desplegada](evidencias/01-v1-desplegada.png)
+
+![Canary al 20%](evidencias/02-canary-20.png)
+
+![Canary al 40%](evidencias/03-canary-40.png)
+
+![Canary al 60%](evidencias/04-canary-60.png)
+
+![Canary al 80%](evidencias/05-canary-80.png)
+
+![Pausa y Promoción Manual](evidencias/06-canary-pausa-promocion.png)
 
 ![V2 Desplegada al 100% en Canary](evidencias/02-v2-canary-100.png)
 
@@ -57,6 +68,10 @@ Se configuró el recurso `Rollout` `demo-bluegreen` con `replicas: 2` y `autoPro
   - Antes de promocionar, `http://localhost:8081/health` (Active) continuó respondiendo `v1`, mientras `http://localhost:8082/health` (Preview) respondió `v2`.
   - Tras ejecutar la promoción manual, el tráfico de producción en `bluegreen-active-svc` pasó a V2.
 
+![Blue Green antes de la promoción](evidencias/07-bluegreen-antes.png)
+
+![Blue Green después de la promoción](evidencias/08-bluegreen-despues.png)
+
 ---
 
 ## 6. Simulación del Problema
@@ -64,6 +79,8 @@ Se configuró el recurso `Rollout` `demo-bluegreen` con `replicas: 2` y `autoPro
 Para simular un fallo real en producción, se desplegó la imagen `demo-app:v2-broken` en `demo-canary`, cuyo endpoint `/health` retorna HTTP `500` (`{"status":"unhealthy","version":"v2-broken"}`).
 
 El `readinessProbe` de Kubernetes detectó inmediatamente el fallo: el pod `demo-canary-54ff57bcb6-n8d67` permaneció en estado `0/1 Running` sin recibir tráfico, mientras los 4 pods saludables continuaron atendiendo las solicitudes (`AVAILABLE: 4`).
+
+![Simulación de error V2-broken](evidencias/09-error-v2-broken.png)
 
 ---
 
@@ -73,6 +90,10 @@ Al detectar el fallo en `v2-broken`, se ejecutó el rollback hacia `demo-app:v1`
 
 - El pod defectuoso `demo-canary-54ff57bcb6-n8d67` pasó a estado `Terminating`.
 - Se levantaron nuevamente los pods de V1 en estado `1/1 Running`, recuperando `AVAILABLE: 5` en Canary y `AVAILABLE: 2` en Blue Green.
+
+![Ejecución de Rollback](evidencias/10-rollback-ejecutado.png)
+
+![Recuperación completa de V1](evidencias/11-recuperacion-v1.png)
 
 ---
 
@@ -96,4 +117,4 @@ Al detectar el fallo en `v2-broken`, se ejecutó el rollback hacia `demo-app:v1`
 ## 10. Enlace al Repositorio GitHub
 
 - Usuario: `AndrewVilcacundo`
-- Repositorio: `https://github.com/AndrewVilcacundo/argo-rollouts-deployment`
+- Repositorio: `https://github.com/AndrewVilcacundo/tallerargo`
